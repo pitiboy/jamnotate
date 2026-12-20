@@ -9,6 +9,7 @@ import type { TextAnchor, Thread } from '../../shared/types';
 import { ROOT_ATTR, buildTextIndex, createAnchor, locate, type TextIndex } from '../anchoring';
 import { rangeOf } from '../anchoring/text-index';
 import { createComposer, type Composer } from './composer';
+import { createHighlightLayer, type HighlightLayer } from './highlights';
 import { clear, h } from './dom';
 import { pageId } from './page';
 import { place, rangeEndRect } from './position';
@@ -63,6 +64,9 @@ export class App {
   private tempId = -1;
   private readonly cleanup: (() => void)[] = [];
   private selectionTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly highlights: HighlightLayer;
+  /** Thread emphasised in the page (open popover or hovered in the panel). */
+  activeId: number | null = null;
 
   constructor(
     readonly config: RuntimeConfig,
@@ -91,6 +95,7 @@ export class App {
     style.textContent = SHADOW_CSS;
     this.toggle = createToggle(i18n, config.position, () => this.setMode(!this.mode));
     this.layer = h('div', { class: 'layer' });
+    this.highlights = createHighlightLayer({ forceMark: config.highlightMode === 'mark' });
     this.root.append(style, this.layer, this.toggle.element);
   }
 
@@ -144,6 +149,7 @@ export class App {
   }
 
   private activate(): void {
+    this.highlights.attachStyles();
     const onSelect = (): void => {
       if (this.selectionTimer) clearTimeout(this.selectionTimer);
       this.selectionTimer = setTimeout(() => this.onSelection(), 120);
@@ -163,6 +169,8 @@ export class App {
     if (this.selectionTimer) clearTimeout(this.selectionTimer);
     this.hideBubble();
     this.closeComposer();
+    this.highlights.clear();
+    this.highlights.detachStyles();
     clear(this.layer);
     this.index = null;
   }
@@ -171,7 +179,13 @@ export class App {
   refresh(): void {
     this.toggle.setCount(this.threads.filter((t) => t.state === 'open').length);
     if (!this.mode) return;
+    // Remove marks first so the text index sees the original DOM, then resolve and highlight again.
+    this.highlights.clear();
     this.resolveAll();
+    this.highlights.set(
+      this.visibleViews().map((v) => ({ id: v.thread.id, range: v.range as Range })),
+      this.activeId,
+    );
     this.renderPins();
   }
 

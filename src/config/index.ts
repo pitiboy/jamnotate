@@ -12,6 +12,8 @@ declare const __JAMNOTATE_BUILD_CONFIG__: PublicConfig | undefined;
 export interface RuntimeConfig extends PublicConfig {
   /** Page identifier used to group threads. Defaults to the normalised `location.pathname`. */
   page?: string;
+  /** Runtime-only: force the `<mark>` highlight fallback (`'mark'`) instead of the CSS Highlight API. */
+  highlightMode?: 'auto' | 'mark';
 }
 
 /** Defaults when the code runs outside the esbuild build (tests). */
@@ -57,6 +59,11 @@ export function resolveConfig(
 ): RuntimeConfig {
   const out: RuntimeConfig = { ...base };
   const apply = (source: string, key: string, value: unknown): void => {
+    if (key === 'highlightMode') {
+      if (value === 'auto' || value === 'mark') out.highlightMode = value;
+      else warn(`${source}: ignoring invalid highlightMode`);
+      return;
+    }
     if (key === 'page') {
       if (typeof value === 'string' && /^\/[^\s]{0,511}$/.test(value)) out.page = value;
       else warn(`${source}: ignoring invalid page`);
@@ -77,7 +84,7 @@ export function resolveConfig(
     for (const [k, v] of Object.entries(windowConfig)) apply('JAMNOTATE_CONFIG', k, v);
   }
   if (dataset) {
-    const known = [...PUBLIC_VARS.map((d) => d.key as string), 'page'];
+    const known = [...PUBLIC_VARS.map((d) => d.key as string), 'page', 'highlightMode'];
     for (const key of known) {
       const v = dataset[key];
       if (v !== undefined) apply(`data-${toKebab(key)}`, key, v);

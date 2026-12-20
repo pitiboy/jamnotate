@@ -67,8 +67,10 @@ Public variables can be overridden per page, in this order of precedence (last w
 ```
 
 Runtime keys are the camelCase keys from the table (`gatewayUrl`, `locale`, `position`, `theme`,
-`autocloseOrphaned`); as `data-*` attributes use kebab-case (`data-gateway-url`). One extra runtime-only key,
+`autocloseOrphaned`); as `data-*` attributes use kebab-case (`data-gateway-url`). One runtime-only key,
 `page` (`data-page`), sets the page identifier; it defaults to the normalised `location.pathname`.
+Another runtime-only key, `highlightMode` (`data-highlight-mode`): `auto` (default, CSS Custom Highlight API
+where supported) or `mark` (always wrap highlighted text in `<mark>` elements).
 
 Unknown keys and invalid values are ignored with a console warning, so a bad override never breaks the page.
 Server and secret variables cannot be set at runtime.

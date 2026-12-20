@@ -109,3 +109,44 @@ test.describe('touch', () => {
     await expect(page.locator('.composer textarea')).toBeVisible();
   });
 });
+
+test('comment mode highlights threads and turning it off removes every trace', async ({ page, request }) => {
+  await resetServer(request, { seed: true });
+  await openPage(page, '/', 'on');
+  await expect(page.locator('.pin')).toHaveCount(1);
+  const on = await page.evaluate(() => ({
+    css:
+      (globalThis as unknown as { CSS: { highlights?: { has(n: string): boolean } } }).CSS.highlights?.has(
+        'jamnotate',
+      ) ?? false,
+    marks: document.querySelectorAll('mark[data-jamnotate-mark]').length,
+    style: document.querySelectorAll('style[data-jamnotate-style]').length,
+  }));
+  expect(on.css || on.marks > 0).toBe(true);
+  expect(on.style).toBe(1);
+  await page.locator('.fab').click();
+  const off = await page.evaluate(() => ({
+    css:
+      (globalThis as unknown as { CSS: { highlights?: { has(n: string): boolean } } }).CSS.highlights?.has(
+        'jamnotate',
+      ) ?? false,
+    marks: document.querySelectorAll('mark[data-jamnotate-mark]').length,
+    style: document.querySelectorAll('style[data-jamnotate-style]').length,
+  }));
+  expect(off).toEqual({ css: false, marks: 0, style: 0 });
+  await expect(page.locator('.pin')).toHaveCount(0);
+});
+
+test('mark fallback mode highlights and restores the page', async ({ page, request }) => {
+  await resetServer(request, { seed: true });
+  await page.addInitScript(() => {
+    (window as unknown as { JAMNOTATE_CONFIG: unknown }).JAMNOTATE_CONFIG = { highlightMode: 'mark' };
+  });
+  await page.goto('/');
+  const before = await page.locator('main').innerHTML();
+  await page.locator('.fab').click();
+  await expect(page.locator('main mark[data-jamnotate-mark]')).toHaveCount(1);
+  await expect(page.locator('main mark[data-jamnotate-mark]')).toHaveText('counts the gulls on the pier');
+  await page.locator('.fab').click();
+  expect(await page.locator('main').innerHTML()).toBe(before);
+});
