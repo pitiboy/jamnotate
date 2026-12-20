@@ -61,3 +61,19 @@ export async function selectText(page: Page, selector: string, needle: string): 
     [selector, needle] as const,
   );
 }
+
+/** Create a thread directly through the mock gateway (same-origin headers). */
+export async function createThread(
+  request: APIRequestContext,
+  baseURL: string,
+  exact: string,
+  body = 'A made-up comment.',
+  page = '/',
+): Promise<number> {
+  const res = await request.post('/api/jamnotate/threads', {
+    headers: { origin: new URL(baseURL).origin, 'content-type': 'application/json' },
+    data: { page, anchor: { exact, prefix: '', suffix: '' }, body },
+  });
+  if (!res.ok()) throw new Error(`create failed: ${res.status()}`);
+  return ((await res.json()) as { thread: { id: number } }).thread.id;
+}

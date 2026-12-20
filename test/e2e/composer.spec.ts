@@ -124,7 +124,7 @@ test('comment mode highlights threads and turning it off removes every trace', a
   }));
   expect(on.css || on.marks > 0).toBe(true);
   expect(on.style).toBe(1);
-  await page.locator('.fab').click();
+  await page.locator('.fab.toggle').click();
   const off = await page.evaluate(() => ({
     css:
       (globalThis as unknown as { CSS: { highlights?: { has(n: string): boolean } } }).CSS.highlights?.has(
@@ -144,9 +144,9 @@ test('mark fallback mode highlights and restores the page', async ({ page, reque
   });
   await page.goto('/');
   const before = await page.locator('main').innerHTML();
-  await page.locator('.fab').click();
+  await page.locator('.fab.toggle').click();
   await expect(page.locator('main mark[data-jamnotate-mark]')).toHaveCount(1);
   await expect(page.locator('main mark[data-jamnotate-mark]')).toHaveText('counts the gulls on the pier');
-  await page.locator('.fab').click();
+  await page.locator('.fab.toggle').click();
   expect(await page.locator('main').innerHTML()).toBe(before);
 });

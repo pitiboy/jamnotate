@@ -11,7 +11,7 @@ test('toggle is off by default, shows the open-thread count and leaves the page 
   const before = await page.request.get('/').then((r) => r.text());
   expect(before).toContain('The quiet harbour');
   await openPage(page);
-  const toggle = page.locator('.fab');
+  const toggle = page.locator('.fab.toggle');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(toggle).toHaveAttribute('aria-label', 'Comment mode, 1 open thread');
   await expect(page.locator('.badge')).toHaveText('1');
@@ -22,7 +22,7 @@ test('toggle is off by default, shows the open-thread count and leaves the page 
 
 test('toggle is keyboard accessible and remembers its state', async ({ page }) => {
   await openPage(page);
-  const toggle = page.locator('.fab');
+  const toggle = page.locator('.fab.toggle');
   await toggle.focus();
   await expect(toggle).toBeFocused();
   await page.keyboard.press('Enter');
@@ -30,15 +30,15 @@ test('toggle is keyboard accessible and remembers its state', async ({ page }) =
   await expect(toggle).toHaveAttribute('title', 'Turn comment mode off');
   expect(await page.evaluate(() => localStorage.getItem('jamnotate:mode'))).toBe('on');
   await page.reload();
-  await expect(page.locator('.fab')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('.fab').focus();
+  await expect(page.locator('.fab.toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.fab.toggle').focus();
   await page.keyboard.press('Space');
-  await expect(page.locator('.fab')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.fab.toggle')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('toggle has sufficient contrast and a visible focus ring', async ({ page }) => {
   await openPage(page);
-  const toggle = page.locator('.fab');
+  const toggle = page.locator('.fab.toggle');
   const colors = await toggle.evaluate((el) => {
     const s = getComputedStyle(el);
     return { fg: s.color, bg: s.backgroundColor };
@@ -56,5 +56,5 @@ test('toggle has sufficient contrast and a visible focus ring', async ({ page })
 test('toggle is hidden when printing', async ({ page }) => {
   await openPage(page);
   await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('.fab')).toBeHidden();
+  await expect(page.locator('.fab.toggle')).toBeHidden();
 });

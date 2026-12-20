@@ -38,7 +38,7 @@ test('open a thread, reply, resolve: the resolved pin disappears', async ({ page
 
   // After a reload the resolved thread stays hidden.
   await page.reload();
-  await expect(page.locator('.fab')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.fab.toggle')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.pin')).toHaveCount(0);
 });
 

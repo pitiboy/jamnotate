@@ -6,19 +6,36 @@ import { commentIcon } from './icons';
 export interface Toggle {
   readonly element: HTMLElement;
   readonly button: HTMLButtonElement;
+  /** Opens the side panel; only shown in comment mode. */
+  readonly panelButton: HTMLButtonElement;
   setOn(on: boolean): void;
   setCount(openThreads: number): void;
 }
 
 /** Floating comment-mode toggle: keyboard accessible, `aria-pressed`, open-thread badge. */
-export function createToggle(i18n: I18n, position: Position, onToggle: () => void): Toggle {
+export function createToggle(
+  i18n: I18n,
+  position: Position,
+  onToggle: () => void,
+  onPanel: () => void = () => {},
+): Toggle {
   const badge = h('span', { class: 'badge', attrs: { 'aria-hidden': 'true', hidden: true } });
   const button = h(
     'button',
-    { class: 'fab', attrs: { type: 'button', 'aria-pressed': 'false' }, on: { click: () => onToggle() } },
+    {
+      class: 'fab toggle',
+      attrs: { type: 'button', 'aria-pressed': 'false' },
+      on: { click: () => onToggle() },
+    },
     [commentIcon(), badge],
   );
-  const element = h('div', { class: 'dock', attrs: { 'data-position': position } }, [button]);
+  const panelButton = h('button', {
+    class: 'fab panel-button',
+    text: i18n.t('app.name'),
+    attrs: { type: 'button', 'aria-label': i18n.t('panel.open'), 'aria-expanded': 'false', hidden: true },
+    on: { click: () => onPanel() },
+  });
+  const element = h('div', { class: 'dock', attrs: { 'data-position': position } }, [panelButton, button]);
   let on = false;
   let count = 0;
   const label = (): void => {
@@ -31,8 +48,10 @@ export function createToggle(i18n: I18n, position: Position, onToggle: () => voi
   return {
     element,
     button,
+    panelButton,
     setOn(v) {
       on = v;
+      panelButton.hidden = !v;
       label();
     },
     setCount(n) {

@@ -12,6 +12,7 @@ import { createComposer, type Composer } from './composer';
 import { createHighlightLayer, type HighlightLayer } from './highlights';
 import { clear, h } from './dom';
 import { pageId } from './page';
+import { createPanel, type Panel } from './panel';
 import { createThreadPopover, type ThreadPopover } from './popover';
 import { place, rangeEndRect } from './position';
 import { SHADOW_CSS } from './styles';
@@ -64,6 +65,12 @@ export class App {
   private draft: Draft | null = null;
   private tempId = -1;
   private popover: { id: number; view: ThreadPopover; trigger: HTMLElement | null } | null = null;
+  private panel: Panel | null = null;
+  showResolved = false;
+  /** Thread waiting for new text to be selected (re-anchoring an orphan). */
+  reanchorId: number | null = null;
+  private autoclosed = new Set<number>();
+  private autocloseTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly cleanup: (() => void)[] = [];
   private selectionTimer: ReturnType<typeof setTimeout> | null = null;
   readonly highlights: HighlightLayer;
@@ -95,7 +102,12 @@ export class App {
     this.root = this.host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = SHADOW_CSS;
-    this.toggle = createToggle(i18n, config.position, () => this.setMode(!this.mode));
+    this.toggle = createToggle(
+      i18n,
+      config.position,
+      () => this.setMode(!this.mode),
+      () => (this.panel ? this.closePanel(true) : this.openPanel()),
+    );
     this.layer = h('div', { class: 'layer' });
     this.highlights = createHighlightLayer({ forceMark: config.highlightMode === 'mark' });
     this.root.append(style, this.layer, this.toggle.element);
@@ -127,6 +139,44 @@ export class App {
       this.threads = [];
     }
     this.refresh();
+    this.scheduleAutoclose();
+  }
+
+  /**
+   * With JAMNOTATE_AUTOCLOSE_ORPHANED, close open threads whose text cannot be found any more, once the
+   * page has settled (loaded and no DOM changes for a while). Works with comment mode on or off.
+   */
+  scheduleAutoclose(delay = 1500): void {
+    if (!this.config.autocloseOrphaned) return;
+    if (this.autocloseTimer) clearTimeout(this.autocloseTimer);
+    const run = (): void => {
+      if (document.readyState !== 'complete') {
+        this.autocloseTimer = setTimeout(run, 300);
+        return;
+      }
+      void this.autocloseOrphans();
+    };
+    this.autocloseTimer = setTimeout(run, delay);
+  }
+
+  private async autocloseOrphans(): Promise<void> {
+    const index = buildTextIndex(document.body);
+    const orphans = this.threads.filter(
+      (t) =>
+        t.state === 'open' && t.id > 0 && t.anchor && !this.autoclosed.has(t.id) && !locate(index, t.anchor),
+    );
+    for (const t of orphans) {
+      this.autoclosed.add(t.id);
+      try {
+        const updated = await this.api.resolve(t.id, 'orphaned');
+        this.threads = this.threads.map((x) =>
+          x.id === t.id ? { ...x, ...updated, replyCount: x.replyCount } : x,
+        );
+      } catch {
+        // Not allowed or failed: keep it open; it stays in the orphaned list.
+      }
+    }
+    if (orphans.length > 0) this.refresh();
   }
 
   setMode(on: boolean, persist = true): void {
@@ -172,6 +222,8 @@ export class App {
     this.hideBubble();
     this.closeComposer();
     this.closeThread(false);
+    this.closePanel(false);
+    this.reanchorId = null;
     this.highlights.clear();
     this.highlights.detachStyles();
     clear(this.layer);
@@ -190,6 +242,7 @@ export class App {
       this.activeId,
     );
     this.renderPins();
+    this.renderPanel();
   }
 
   resolveAll(): void {
@@ -204,7 +257,7 @@ export class App {
   }
 
   visibleViews(): ThreadView[] {
-    return this.views.filter((v) => v.range && v.thread.state === 'open');
+    return this.views.filter((v) => v.range && (v.thread.state === 'open' || this.showResolved));
   }
 
   private renderPins(): void {
@@ -287,16 +340,16 @@ export class App {
     if (!this.bubble) {
       this.bubble = h('button', {
         class: 'bubble',
-        text: this.i18n.t('bubble.comment'),
         attrs: { type: 'button' },
         on: {
           // Keep the page selection while clicking the bubble.
           mousedown: (e) => e.preventDefault(),
-          click: () => this.openComposer(),
+          click: () => (this.reanchorId !== null ? void this.attachHere() : this.openComposer()),
         },
       });
       this.layer.append(this.bubble);
     }
+    this.bubble.textContent = this.i18n.t(this.reanchorId !== null ? 'bubble.attach' : 'bubble.comment');
     place(this.bubble, rect, this.layer, 6);
   }
 
@@ -467,5 +520,86 @@ export class App {
       pop?.view.setError(errorKey(e));
     }
     pop?.view.setBusy(false);
+  }
+
+  // ---- side panel and orphans ----
+
+  openPanel(): void {
+    if (this.panel || !this.mode) return;
+    this.panel = createPanel(this.i18n, {
+      onClose: () => this.closePanel(true),
+      onShowResolved: (show) => {
+        this.showResolved = show;
+        this.refresh();
+      },
+      onJump: (id, trigger) => this.jumpTo(id, trigger),
+      onReanchor: (id) => {
+        this.reanchorId = this.reanchorId === id ? null : id;
+        this.renderPanel();
+      },
+      onCancelReanchor: () => {
+        this.reanchorId = null;
+        this.hideBubble();
+        this.renderPanel();
+      },
+      onResolve: (id) => void this.resolveFromPanel(id),
+    });
+    this.root.append(this.panel.element);
+    this.toggle.panelButton.setAttribute('aria-expanded', 'true');
+    this.renderPanel();
+    this.panel.focus();
+  }
+
+  closePanel(returnFocus: boolean): void {
+    if (!this.panel) return;
+    this.panel.element.remove();
+    this.panel = null;
+    this.toggle.panelButton.setAttribute('aria-expanded', 'false');
+    if (returnFocus) this.toggle.panelButton.focus();
+  }
+
+  private renderPanel(): void {
+    if (!this.panel) return;
+    const entries = this.views.map((v) => ({ thread: v.thread, anchored: v.range !== null }));
+    this.panel.render(entries, { showResolved: this.showResolved, reanchorId: this.reanchorId });
+  }
+
+  private jumpTo(id: number, trigger: HTMLElement): void {
+    const view = this.views.find((v) => v.thread.id === id);
+    const target = view?.range?.startContainer.parentElement;
+    target?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+    this.position();
+    this.openThread(id, trigger);
+  }
+
+  private async resolveFromPanel(id: number): Promise<void> {
+    try {
+      const updated = await this.api.resolve(id);
+      this.threads = this.threads.map((t) =>
+        t.id === id ? { ...t, ...updated, replyCount: t.replyCount } : t,
+      );
+      this.refresh();
+    } catch {
+      // The panel keeps showing the thread; nothing else to do.
+    }
+  }
+
+  /** Attach the thread being re-anchored to the current selection. */
+  private async attachHere(): Promise<void> {
+    const id = this.reanchorId;
+    const draft = this.draft;
+    if (id === null || !draft) return;
+    this.hideBubble();
+    try {
+      const updated = await this.api.reanchor(id, draft.anchor);
+      this.threads = this.threads.map((t) =>
+        t.id === id ? { ...t, ...updated, replyCount: t.replyCount } : t,
+      );
+      this.reanchorId = null;
+      document.getSelection()?.removeAllRanges();
+      this.refresh();
+    } catch {
+      this.renderPanel();
+    }
   }
 }
