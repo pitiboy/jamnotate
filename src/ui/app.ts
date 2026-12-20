@@ -223,7 +223,7 @@ export class App {
       }
       pin.hidden = false;
       let x = rect.right - origin.left;
-      let y = rect.top + (rect.bottom - rect.top) / 2 - origin.top;
+      const y = rect.top + (rect.bottom - rect.top) / 2 - origin.top;
       // Avoid exact overlap of pins that end at the same spot.
       while (placed.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20)) x += 22;
       placed.push({ x, y });
