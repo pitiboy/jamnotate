@@ -12,6 +12,7 @@ import { createComposer, type Composer } from './composer';
 import { createHighlightLayer, type HighlightLayer } from './highlights';
 import { clear, h } from './dom';
 import { pageId } from './page';
+import { createThreadPopover, type ThreadPopover } from './popover';
 import { place, rangeEndRect } from './position';
 import { SHADOW_CSS } from './styles';
 import { createToggle, type Toggle } from './toggle';
@@ -62,6 +63,7 @@ export class App {
   private composer: Composer | null = null;
   private draft: Draft | null = null;
   private tempId = -1;
+  private popover: { id: number; view: ThreadPopover; trigger: HTMLElement | null } | null = null;
   private readonly cleanup: (() => void)[] = [];
   private selectionTimer: ReturnType<typeof setTimeout> | null = null;
   readonly highlights: HighlightLayer;
@@ -169,6 +171,7 @@ export class App {
     if (this.selectionTimer) clearTimeout(this.selectionTimer);
     this.hideBubble();
     this.closeComposer();
+    this.closeThread(false);
     this.highlights.clear();
     this.highlights.detachStyles();
     clear(this.layer);
@@ -216,7 +219,10 @@ export class App {
           'data-state': v.thread.state,
           'data-pending': v.pending ? true : null,
           'aria-label': this.i18n.t('thread.pin', { n: i + 1, author: v.thread.author.name }),
+          'aria-haspopup': 'dialog',
+          'aria-expanded': this.popover?.id === v.thread.id ? 'true' : 'false',
         },
+        on: { click: () => (v.thread.id > 0 ? this.openThread(v.thread.id) : undefined) },
       });
       this.layer.append(pin);
     });
@@ -225,6 +231,11 @@ export class App {
 
   /** Recompute positions of pins and open cards. */
   position(): void {
+    this.positionPins();
+    if (this.popover) this.placePopover(this.popover.id);
+  }
+
+  private positionPins(): void {
     const origin = this.layer.getBoundingClientRect();
     const byId = new Map(this.views.map((v) => [String(v.thread.id), v]));
     const placed: { x: number; y: number }[] = [];
@@ -352,5 +363,109 @@ export class App {
       composer.setError(errorKey(e));
     }
     this.refresh();
+  }
+
+  // ---- thread popover ----
+
+  private pinFor(id: number): HTMLElement | null {
+    return this.layer.querySelector<HTMLElement>(`.pin[data-thread="${id}"]`);
+  }
+
+  private placePopover(id: number): void {
+    if (!this.popover) return;
+    const pin = this.pinFor(id);
+    const view = this.views.find((v) => v.thread.id === id);
+    const rect =
+      pin && !pin.hidden ? pin.getBoundingClientRect() : view?.range ? rangeEndRect(view.range) : null;
+    if (rect) place(this.popover.view.element, rect, this.layer);
+    else place(this.popover.view.element, { left: 16, top: 16, right: 16, bottom: 16 }, this.layer);
+  }
+
+  /** Open the popover of thread `id`, loading its replies. */
+  openThread(id: number, trigger?: HTMLElement | null): void {
+    const thread = this.threads.find((t) => t.id === id);
+    if (!thread) return;
+    this.closeThread(false);
+    this.hideBubble();
+    const view = createThreadPopover({
+      i18n: this.i18n,
+      thread,
+      onClose: () => this.closeThread(true),
+      onReply: (text) => void this.sendReply(id, text),
+      onResolve: () => void this.changeState(id, 'resolve'),
+      onReopen: () => void this.changeState(id, 'reopen'),
+    });
+    this.popover = { id, view, trigger: trigger ?? this.pinFor(id) };
+    this.activeId = id;
+    this.highlights.setActive(id);
+    this.pinFor(id)?.setAttribute('aria-expanded', 'true');
+    this.layer.append(view.element);
+    this.placePopover(id);
+    view.focus();
+    void this.loadReplies(id, view);
+  }
+
+  private async loadReplies(id: number, view: ThreadPopover): Promise<void> {
+    try {
+      const full = await this.api.getThread(id);
+      if (this.popover?.view !== view) return;
+      view.setReplies(full.replies ?? []);
+      this.placePopover(id);
+    } catch (e) {
+      view.setReplies([]);
+      view.setError(errorKey(e));
+    }
+  }
+
+  closeThread(returnFocus: boolean): void {
+    if (!this.popover) return;
+    const { id, view, trigger } = this.popover;
+    view.element.remove();
+    this.popover = null;
+    this.activeId = null;
+    this.highlights.setActive(null);
+    const pin = this.pinFor(id);
+    pin?.setAttribute('aria-expanded', 'false');
+    if (returnFocus) {
+      const target = trigger?.isConnected ? trigger : (pin ?? this.toggle.button);
+      target.focus();
+    }
+  }
+
+  private async sendReply(id: number, text: string): Promise<void> {
+    const pop = this.popover;
+    if (!pop || pop.id !== id) return;
+    pop.view.setBusy(true);
+    pop.view.setError(null);
+    try {
+      const reply = await this.api.reply(id, text);
+      pop.view.addReply(reply);
+      this.threads = this.threads.map((t) => (t.id === id ? { ...t, replyCount: t.replyCount + 1 } : t));
+    } catch (e) {
+      pop.view.setError(errorKey(e));
+    }
+    pop.view.setBusy(false);
+  }
+
+  private async changeState(id: number, action: 'resolve' | 'reopen'): Promise<void> {
+    const pop = this.popover;
+    pop?.view.setBusy(true);
+    try {
+      const updated = action === 'resolve' ? await this.api.resolve(id) : await this.api.reopen(id);
+      this.threads = this.threads.map((t) =>
+        t.id === id ? { ...t, ...updated, replyCount: t.replyCount } : t,
+      );
+      if (action === 'resolve') {
+        this.closeThread(false);
+        this.refresh();
+        this.toggle.button.focus();
+        return;
+      }
+      pop?.view.update(updated);
+      this.refresh();
+    } catch (e) {
+      pop?.view.setError(errorKey(e));
+    }
+    pop?.view.setBusy(false);
   }
 }
