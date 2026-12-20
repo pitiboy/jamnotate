@@ -16,4 +16,6 @@ test('mock gateway answers /me', async ({ request }) => {
   const res = await request.get('/api/jamnotate/me');
   expect(res.ok()).toBe(true);
   expect(await res.json()).toEqual({ user: { name: 'Demo User' } });
+  const threads = await request.get('/api/jamnotate/threads?page=/');
+  expect(threads.ok()).toBe(true);
 });

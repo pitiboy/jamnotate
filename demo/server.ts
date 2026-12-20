@@ -23,7 +23,10 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
 };
 
-const gateway = createMockGateway();
+const gateway = createMockGateway({
+  seed: process.env.DEMO_SEED !== '0',
+  autocloseOrphaned: process.env.JAMNOTATE_AUTOCLOSE_ORPHANED === 'true',
+});
 
 async function toRequest(req: IncomingMessage): Promise<Request> {
   const url = `http://${req.headers.host ?? `${HOST}:${PORT}`}${req.url ?? '/'}`;
@@ -66,7 +69,11 @@ const server = createServer((req, res) => {
         return;
       }
       if (url.pathname === '/__reset' && req.method === 'POST') {
-        gateway.reset();
+        // Test hook: reset the in-memory repository (optionally seeded / with orphan auto-close).
+        gateway.reset({
+          seed: url.searchParams.get('seed') === '1',
+          autocloseOrphaned: url.searchParams.get('autoclose') === '1',
+        });
         res.statusCode = 204;
         res.end();
         return;
