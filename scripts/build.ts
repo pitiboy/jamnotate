@@ -1,25 +1,23 @@
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { ConfigError } from '../shared/config-schema';
+import { browserBuildOptions } from './bundle';
 import { checkBundle } from './check-bundle';
 
-const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
-  version: string;
-};
+try {
+  const options = browserBuildOptions(process.env);
+  const result = await build({ ...options, logLevel: 'info' });
+  mkdirSync('dist', { recursive: true });
+  writeFileSync('dist/meta.json', JSON.stringify(result.metafile));
+} catch (e) {
+  if (e instanceof ConfigError) {
+    console.error(`config error: ${e.message}`);
+    process.exit(1);
+  }
+  throw e;
+}
 
-await build({
-  entryPoints: ['src/index.ts'],
-  outfile: 'dist/jamnotate.js',
-  bundle: true,
-  format: 'iife',
-  target: ['es2020', 'chrome90', 'firefox90', 'safari15'],
-  minify: true,
-  sourcemap: true,
-  legalComments: 'none',
-  define: { __JAMNOTATE_VERSION__: JSON.stringify(pkg.version) },
-  logLevel: 'info',
-});
-
-const problems = checkBundle();
+const problems = checkBundle(process.env);
 if (problems.length > 0) {
   for (const p of problems) console.error(`error: ${p}`);
   process.exit(1);

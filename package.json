@@ -22,7 +22,8 @@
     "test:e2e": "playwright test",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "docs:config": "tsx scripts/gen-config-docs.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

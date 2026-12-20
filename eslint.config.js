@@ -29,6 +29,23 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/config-schema'], message: 'The bundle may only import shared/config-core.' },
+            {
+              group: ['**/gateway/**', '**/notifiers/**'],
+              message: 'Server code must not reach the bundle.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/**', 'demo/**', 'test/**'],
     rules: { 'no-console': 'off', 'no-restricted-properties': 'off' },
   },
