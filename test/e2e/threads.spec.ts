@@ -74,10 +74,9 @@ test('popover flips above the pin near the bottom of the viewport and stays insi
     content: 'body { padding-top: 900px !important; padding-bottom: 900px !important; }',
   });
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-  await page.evaluate(() => {
-    const p = document.getElementById('p1')!;
-    window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY - window.innerHeight + 60);
-  });
+  const before = (await pin.boundingBox())!;
+  await page.evaluate((dy) => window.scrollBy(0, dy), before.y + before.height - (500 - 40));
+  await expect.poll(async () => (await pin.boundingBox())!.y).toBeGreaterThan(400);
   await pin.click();
   const pop = page.locator('.card.thread');
   await expect(pop).toBeVisible();
