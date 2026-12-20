@@ -40,7 +40,7 @@ export function issueToThread(issue: GitHubIssue, fallbackPage: string): Thread 
 }
 
 export function commentToReply(c: GitHubComment): Reply | null {
-  if ((c.body ?? '').includes(SYSTEM_MARKER)) return null;
+  if ((c.body ?? '').startsWith(SYSTEM_MARKER)) return null;
   const parsed = parseReplyBody(c.body, c.user?.login ?? 'unknown');
   return { id: c.id, body: parsed.text, author: { name: parsed.author.name }, createdAt: c.created_at };
 }
@@ -100,7 +100,8 @@ export class ThreadService {
   async reply(id: number, text: string, user: Author): Promise<{ reply: Reply; thread: Thread }> {
     const issue = await this.threadIssue(id);
     const comment = await this.gh.createComment(id, serializeReplyBody(text, user));
-    const reply = commentToReply(comment) as Reply;
+    const reply = commentToReply(comment);
+    if (!reply) throw new GatewayError('upstream_error', 'created comment could not be read back');
     return { reply, thread: issueToThread(issue, '') };
   }
 

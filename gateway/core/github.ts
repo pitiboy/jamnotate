@@ -81,13 +81,27 @@ export class GitHubClient {
       res = await this.fetchFn(url, {
         method,
         headers,
+        // Never follow redirects (transferred/renamed issues) with the token attached.
+        redirect: 'manual',
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch {
       throw new GatewayError('upstream_error', `network error on ${method} ${this.redact(url)}`);
     }
     if (res.status === 304 && cached) return { data: cached.data, next: cached.next, status: 304 };
-    if (!res.ok) throw this.mapError(res, method, url);
+    if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') {
+      throw new GatewayError('not_found', `redirect on ${method} ${this.redact(url)}`);
+    }
+    if (!res.ok) {
+      const err = this.mapError(res, method, url);
+      if (res.status === 422) {
+        // Read the validation codes server-side only (to recognise "already_exists").
+        const b = (await res.json().catch(() => null)) as { errors?: { code?: string }[] } | null;
+        if (b?.errors?.some((e) => e.code === 'already_exists'))
+          throw new GatewayError('bad_request', 'already_exists');
+      }
+      throw err;
+    }
     const data: unknown = res.status === 204 ? null : await res.json().catch(() => null);
     const next = parseNextLink(res.headers.get('link'));
     const etag = res.headers.get('etag');
@@ -121,7 +135,7 @@ export class GitHubClient {
     const out: T[] = [];
     let next: string | null = url;
     for (let page = 0; next && page < (this.opts.maxPages ?? 10); page++) {
-      if (!next.startsWith(this.base)) break; // only follow links into the same repo API
+      if (!next.startsWith(`${this.base}/`)) break; // only follow links into the same repo API
       const r = await this.request('GET', next);
       if (Array.isArray(r.data)) out.push(...(r.data as T[]));
       next = r.next;
@@ -177,7 +191,7 @@ export class GitHubClient {
     try {
       await this.request('POST', `${this.base}/labels`, { name, color, description });
     } catch (e) {
-      if (!(e instanceof GatewayError && e.code === 'bad_request')) throw e;
+      if (!(e instanceof GatewayError && e.detail === 'already_exists')) throw e;
     }
     this.knownLabels.add(name);
   }

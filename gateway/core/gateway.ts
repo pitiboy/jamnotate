@@ -189,12 +189,16 @@ export function createGateway(config: GatewayConfig, opts: GatewayOptions): Gate
         emit({ type: 'thread.resolved', thread, actor: user, issueUrl: issueUrl(config, id) }, ctx);
         return jsonResponse(200, { thread });
       }
-      case 'reopen':
-        return jsonResponse(200, { thread: await core.reopen(id, user) });
-      case 'anchor':
-        return jsonResponse(200, {
-          thread: await core.reanchor(id, validateReanchor(await readJson(request)), user),
-        });
+      case 'reopen': {
+        const thread = await core.reopen(id, user);
+        audit(user, 'thread.reopen', id);
+        return jsonResponse(200, { thread });
+      }
+      case 'anchor': {
+        const thread = await core.reanchor(id, validateReanchor(await readJson(request)), user);
+        audit(user, 'thread.reanchor', id);
+        return jsonResponse(200, { thread });
+      }
       default:
         throw new GatewayError('not_found', `no route ${path}`);
     }

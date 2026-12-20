@@ -157,6 +157,18 @@ describe('rate limiting', () => {
     expect((await h.call('POST', '/threads', sampleThread)).status).toBe(201);
   });
 
+  it('evicts only expired windows when the map is large', () => {
+    let t = 0;
+    const l = new MemoryRateLimiter(() => t);
+    l.take('active', 1);
+    t = 61_000;
+    for (let i = 0; i < 10_001; i++) l.take(`old${i}`, 5);
+    l.take('active', 1); // new window for active (expired)
+    t = 62_000;
+    for (let i = 0; i < 10; i++) l.take(`new${i}`, 5);
+    expect(l.take('active', 1)).toBeGreaterThan(0);
+  });
+
   it('uses fixed one-minute windows', () => {
     let t = 0;
     const l = new MemoryRateLimiter(() => t);
@@ -185,12 +197,16 @@ describe('responses and logs', () => {
     await h.call('POST', '/threads', { ...sampleThread, body: 'secret-ish comment' });
     await h.call('POST', '/threads/1/replies', { body: 'another' });
     await h.call('POST', '/threads/1/resolve');
+    await h.call('POST', '/threads/1/reopen');
+    await h.call('POST', '/threads/1/anchor', { anchor: { exact: 'new text' } });
     await h.call('GET', '/threads?page=/guide/intro');
     const audit = h.logs.filter((l) => l.msg === 'audit').map((l) => l.fields);
     expect(audit).toEqual([
       { audit: true, user: 'ada@example.test', action: 'thread.create', thread: 1 },
       { audit: true, user: 'ada@example.test', action: 'reply.create', thread: 1 },
       { audit: true, user: 'ada@example.test', action: 'thread.resolve', thread: 1 },
+      { audit: true, user: 'ada@example.test', action: 'thread.reopen', thread: 1 },
+      { audit: true, user: 'ada@example.test', action: 'thread.reanchor', thread: 1 },
     ]);
     expect(JSON.stringify(h.logs)).not.toContain('secret-ish');
   });

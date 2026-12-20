@@ -146,6 +146,67 @@ describe('gateway core: threads', () => {
   });
 });
 
+describe('gateway core: review follow-ups', () => {
+  it('keeps replies that contain the system marker or comment openers', async () => {
+    const h = harness();
+    await h.call('POST', '/threads', sampleThread);
+    const text = '<!-- jamnotate:system --> sneaky <!-- hide';
+    const res = await h.call('POST', '/threads/1/replies', { body: text });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { reply: { body: string } }).reply.body).toBe(text);
+    const raw = h.gh.comments.get(1)![0]!.body!;
+    expect(raw.split('<!--').length - 1).toBe(2); // footer marker + reply block only
+    const { thread } = await body<{ thread: { replies: { body: string }[] } }>(
+      await h.call('GET', '/threads/1'),
+    );
+    expect(thread.replies.map((r) => r.body)).toEqual([text]);
+  });
+
+  it('never returns e-mail addresses from thread endpoints', async () => {
+    const h = harness();
+    await h.call('POST', '/threads', sampleThread);
+    await h.call('POST', '/threads/1/replies', { body: 'x' });
+    for (const path of ['/threads?page=/guide/intro', '/threads/1']) {
+      expect(await (await h.call('GET', path)).text()).not.toContain('ada@example.test');
+    }
+  });
+
+  it('does not follow pagination links into another repository', async () => {
+    const gh = new MockGitHub({ perPageMax: 1 });
+    gh.addIssue({ title: 'a', labels: [{ name: 'x' }] });
+    gh.addIssue({ title: 'b', labels: [{ name: 'x' }] });
+    const evil = (async (input: string, init?: RequestInit) => {
+      const res = await gh.fetch(input, init);
+      if (!res.headers.get('link')) return res;
+      const headers = new Headers(res.headers);
+      headers.set('link', '<https://api.github.com/repos/acme/comments-other/issues?page=2>; rel="next"');
+      return new Response(await res.text(), { status: res.status, headers });
+    }) as typeof gh.fetch;
+    const client = new GitHubClient({ token: gh.token, owner: 'acme', repo: 'comments', fetch: evil });
+    expect(await client.listIssues(['x'])).toHaveLength(1);
+    expect(gh.requests).toHaveLength(1);
+  });
+
+  it('treats redirects as not found and never follows them', async () => {
+    const h = harness();
+    await h.call('POST', '/threads', sampleThread);
+    h.gh.failNext(301, { location: 'https://api.github.com/repos/other/repo/issues/1' });
+    expect((await h.call('GET', '/threads/1')).status).toBe(404);
+    expect(h.gh.requests.every((r) => !r.path.startsWith('/repos/other'))).toBe(true);
+  });
+
+  it('does not cache a label after a non-duplicate validation error', async () => {
+    const gh = new MockGitHub();
+    const client = new GitHubClient({ token: gh.token, owner: 'acme', repo: 'comments', fetch: gh.fetch });
+    gh.failNext(422);
+    await expect(client.ensureLabel('x', '000000', 'd')).rejects.toMatchObject({ code: 'bad_request' });
+    await client.ensureLabel('x', '000000', 'd');
+    await client.ensureLabel('x', '000000', 'd');
+    expect(gh.labels.has('x')).toBe(true);
+    expect(gh.requests.filter((r) => r.path.endsWith('/labels'))).toHaveLength(2);
+  });
+});
+
 describe('gateway core: errors', () => {
   it('maps upstream failures to stable codes without leaking details', async () => {
     const h = harness();

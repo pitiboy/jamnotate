@@ -105,6 +105,26 @@ describe('Cloudflare Access JWT verification', () => {
     expect(await verifier().verify(req(hs))).toBeNull();
   });
 
+  it('rejects a token that is not valid yet (nbf) and one without iat', async () => {
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    const nbf = await new SignJWT({ email: 'a@b.test' })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+      .setIssuer(TEAM)
+      .setAudience(AUD)
+      .setIssuedAt()
+      .setNotBefore(future)
+      .setExpirationTime(future + 600)
+      .sign(privateKey);
+    expect(await verifier().verify(req(nbf))).toBeNull();
+    const noIat = await new SignJWT({ email: 'a@b.test' })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+      .setIssuer(TEAM)
+      .setAudience(AUD)
+      .setExpirationTime('5m')
+      .sign(privateKey);
+    expect(await verifier().verify(req(noIat))).toBeNull();
+  });
+
   it('rejects tokens without an e-mail and oversized tokens', async () => {
     expect(await verifier().verify(req(await token({ email: null })))).toBeNull();
     expect(await verifier().verify(req('x'.repeat(9000)))).toBeNull();

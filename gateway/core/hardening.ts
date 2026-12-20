@@ -86,7 +86,10 @@ export class MemoryRateLimiter implements RateLimiter {
     const t = this.now();
     const w = this.windows.get(key);
     if (!w || t - w.start >= 60_000) {
-      if (this.windows.size > 10_000) this.windows.clear();
+      if (this.windows.size > 10_000) {
+        // Evict expired windows only; active users keep their counts.
+        for (const [k, v] of this.windows) if (t - v.start >= 60_000) this.windows.delete(k);
+      }
       this.windows.set(key, { start: t, count: 1 });
       return 0;
     }

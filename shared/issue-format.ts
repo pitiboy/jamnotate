@@ -50,6 +50,18 @@ export function neutralizeMentions(text: string): string {
   return text.replace(/@(?=[A-Za-z0-9])/g, '@\u200b');
 }
 
+/**
+ * Defuse HTML comment openers in user text, so a comment can neither hide the footer on GitHub nor fake
+ * a jamnotate marker. `<\!--` renders as `<!--` in GitHub markdown.
+ */
+export function defuseComments(text: string): string {
+  return text.replace(/<!--/g, '<\\!--');
+}
+
+export function restoreComments(text: string): string {
+  return text.replace(/<\\!--/g, '<!--');
+}
+
 export function restoreMentions(text: string): string {
   return text.replace(/@\u200b/g, '@');
 }
@@ -101,7 +113,7 @@ export function serializeIssueBody(text: string, meta: Omit<ThreadMeta, 'schema'
   const full: ThreadMeta = { schema: SCHEMA_VERSION, ...meta };
   const quote = neutralizeMentions(shorten(meta.anchor.exact, 280));
   return [
-    neutralizeMentions(text.trim()),
+    defuseComments(neutralizeMentions(text.trim())),
     '',
     FOOTER_MARKER,
     '---',
@@ -115,7 +127,7 @@ export function serializeIssueBody(text: string, meta: Omit<ThreadMeta, 'schema'
 export function serializeReplyBody(text: string, author: Author): string {
   const meta: ReplyMeta = { schema: SCHEMA_VERSION, author };
   return [
-    neutralizeMentions(text.trim()),
+    defuseComments(neutralizeMentions(text.trim())),
     '',
     FOOTER_MARKER,
     authorLine(author),
@@ -141,7 +153,7 @@ function visibleText(body: string, blockIndex: number | null): string {
   let end = body.length;
   if (footer >= 0) end = footer;
   else if (blockIndex !== null) end = blockIndex;
-  return restoreMentions(body.slice(0, end).trim());
+  return restoreComments(restoreMentions(body.slice(0, end).trim()));
 }
 
 const str = (v: unknown, max: number): string | undefined =>
