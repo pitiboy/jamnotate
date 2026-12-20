@@ -36,3 +36,19 @@ export async function bundleToString(env: Env): Promise<string> {
   if (!js) throw new Error('no output');
   return js.text;
 }
+
+/** esbuild options for the Cloudflare gateway adapter (server-side, no env values inlined). */
+export function gatewayBuildOptions(): BuildOptions {
+  return {
+    entryPoints: ['gateway/cloudflare/index.ts'],
+    outfile: 'dist/gateway/cloudflare.mjs',
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    target: 'es2022',
+    minify: false,
+    sourcemap: false,
+    legalComments: 'inline',
+    banner: { js: `// jamnotate gateway (Cloudflare Pages adapter) ${pkg.version} - MIT licence` },
+  };
+}

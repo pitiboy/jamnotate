@@ -1,0 +1,11 @@
+# Example wrangler configuration for a Cloudflare Pages project that serves the site and the jamnotate
+# gateway. Secrets are NOT set here: use `wrangler pages secret put JAMNOTATE_GITHUB_TOKEN` or the dashboard.
+name = "my-site"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[vars]
+JAMNOTATE_REPO = "acme/site-comments"
+JAMNOTATE_LABEL = "jamnotate"
+JAMNOTATE_ACCESS_TEAM_DOMAIN = "https://acme.cloudflareaccess.com"
+JAMNOTATE_ACCESS_AUD = "replace-with-the-application-aud-tag"

@@ -1,12 +1,13 @@
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ConfigError } from '../shared/config-schema';
-import { browserBuildOptions } from './bundle';
+import { browserBuildOptions, gatewayBuildOptions } from './bundle';
 import { checkBundle } from './check-bundle';
 
 try {
   const options = browserBuildOptions(process.env);
   const result = await build({ ...options, logLevel: 'info' });
+  await build({ ...gatewayBuildOptions(), logLevel: 'info' });
   mkdirSync('dist', { recursive: true });
   writeFileSync('dist/meta.json', JSON.stringify(result.metafile));
 } catch (e) {

@@ -38,10 +38,12 @@ export function checkBundle(env: Env, dir = 'dist'): string[] {
   } else {
     console.info(`bundle size: ${kb} kB gzipped (budget ${BUDGET_BYTES / 1024} kB)`);
   }
-  for (const file of readdirSync(dir)) {
-    if (file === 'meta.json') continue;
-    const leaks = findLeaks(readFileSync(join(dir, file), 'utf8'), env);
-    for (const name of leaks) problems.push(`value of ${name} found in ${join(dir, file)}`);
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+  for (const f of files) {
+    const path = join(f.parentPath, f.name);
+    if (f.name === 'meta.json') continue;
+    const leaks = findLeaks(readFileSync(path, 'utf8'), env);
+    for (const name of leaks) problems.push(`value of ${name} found in ${path}`);
   }
   return problems;
 }
