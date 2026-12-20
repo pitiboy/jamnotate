@@ -12,6 +12,7 @@ import { createComposer, type Composer } from './composer';
 import { createHighlightLayer, type HighlightLayer } from './highlights';
 import { clear, h } from './dom';
 import { pageId } from './page';
+import { watchContent, watchNavigation, watchTheme, type ContentWatcher } from './host';
 import { createPanel, type Panel } from './panel';
 import { createThreadPopover, type ThreadPopover } from './popover';
 import { place, rangeEndRect } from './position';
@@ -71,6 +72,8 @@ export class App {
   reanchorId: number | null = null;
   private autoclosed = new Set<number>();
   private autocloseTimer: ReturnType<typeof setTimeout> | null = null;
+  private content: ContentWatcher | null = null;
+  private readonly disposers: (() => void)[] = [];
   private readonly cleanup: (() => void)[] = [];
   private selectionTimer: ReturnType<typeof setTimeout> | null = null;
   readonly highlights: HighlightLayer;
@@ -83,7 +86,8 @@ export class App {
     readonly i18n: I18n,
   ) {
     this.page = config.page ?? pageId(location.pathname);
-    this.host = document.createElement('div');
+    // A custom element name: host CSS aimed at div/span/aside does not hit it.
+    this.host = document.createElement('jamnotate-root');
     this.host.setAttribute(ROOT_ATTR, '');
     for (const [k, v] of Object.entries({
       position: 'absolute',
@@ -123,13 +127,41 @@ export class App {
 
   start(): void {
     document.documentElement.append(this.host);
+    this.disposers.push(watchTheme(this.host, this.config.theme));
+    this.disposers.push(watchNavigation((page) => this.navigate(page)));
+    this.content = watchContent(document.body, () => this.onContentChange());
+    this.disposers.push(() => this.content?.dispose());
     this.setMode(readMode(), false);
     void this.load();
   }
 
   destroy(): void {
     this.setMode(false, false);
+    for (const d of this.disposers.splice(0)) d();
+    if (this.autocloseTimer) clearTimeout(this.autocloseTimer);
+    this.content = null;
     this.host.remove();
+  }
+
+  /** SPA navigation: switch to the threads of the new page. */
+  navigate(page?: string): void {
+    const next = page ?? this.config.page ?? pageId(location.pathname);
+    if (next === this.page) return;
+    this.page = next;
+    this.closeThread(false);
+    this.closeComposer();
+    this.hideBubble();
+    this.reanchorId = null;
+    this.autoclosed.clear();
+    this.threads = [];
+    this.refresh();
+    void this.load();
+  }
+
+  /** Late or changed page content: re-anchor (comment mode) and re-check orphans. */
+  private onContentChange(): void {
+    if (this.mode) this.refresh();
+    this.scheduleAutoclose();
   }
 
   async load(): Promise<void> {
@@ -224,7 +256,8 @@ export class App {
     this.closeThread(false);
     this.closePanel(false);
     this.reanchorId = null;
-    this.highlights.clear();
+    if (this.content) this.content.quietly(() => this.highlights.clear());
+    else this.highlights.clear();
     this.highlights.detachStyles();
     clear(this.layer);
     this.index = null;
@@ -235,11 +268,14 @@ export class App {
     this.toggle.setCount(this.threads.filter((t) => t.state === 'open').length);
     if (!this.mode) return;
     // Remove marks first so the text index sees the original DOM, then resolve and highlight again.
-    this.highlights.clear();
+    const quietly = <T>(fn: () => T): T => (this.content ? this.content.quietly(fn) : fn());
+    quietly(() => this.highlights.clear());
     this.resolveAll();
-    this.highlights.set(
-      this.visibleViews().map((v) => ({ id: v.thread.id, range: v.range as Range })),
-      this.activeId,
+    quietly(() =>
+      this.highlights.set(
+        this.visibleViews().map((v) => ({ id: v.thread.id, range: v.range as Range })),
+        this.activeId,
+      ),
     );
     this.renderPins();
     this.renderPanel();

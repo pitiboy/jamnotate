@@ -12,6 +12,8 @@ export interface JamNotateApi {
   init(): void;
   /** Remove the UI and restore the page. */
   destroy(): void;
+  /** Tell jamnotate that the SPA showed another page (optional `page` id; default from the URL). */
+  navigate(page?: string): void;
 }
 
 const script = typeof document !== 'undefined' ? document.currentScript : null;
@@ -35,6 +37,9 @@ export const JamNotate: JamNotateApi = {
   destroy() {
     app?.destroy();
     app = null;
+  },
+  navigate(page) {
+    app?.navigate(page);
   },
 };
 

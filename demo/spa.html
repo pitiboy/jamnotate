@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>jamnotate demo: SPA page</title>
+    <style>
+      /* Deliberately aggressive host styles: they must not leak into the jamnotate UI. */
+      * {
+        font-family: 'Courier New', monospace !important;
+        letter-spacing: 0.05em;
+        box-sizing: content-box;
+      }
+      html[data-theme='dark'] body {
+        background: #111827;
+        color: #e5e7eb;
+      }
+      html[data-theme='light'] body {
+        background: #f9fafb;
+        color: #111827;
+      }
+      body {
+        margin: 0;
+        padding: 2rem 3rem;
+        font-size: 20px;
+        line-height: 2;
+        position: relative;
+        transform: none;
+      }
+      button,
+      textarea,
+      aside,
+      div {
+        border: 3px dashed hotpink !important;
+        background: yellow;
+        color: green;
+        font-size: 31px !important;
+        border-radius: 0 !important;
+      }
+      button {
+        display: inline-block;
+        padding: 20px;
+      }
+      mark {
+        background: lime;
+      }
+      nav a {
+        color: #93c5fd;
+        margin-right: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="/spa/" data-route>Lighthouse</a>
+      <a href="/spa/second" data-route>Second page</a>
+      <a href="/">Plain page</a>
+      <button id="theme" type="button">Toggle theme</button>
+    </nav>
+    <main id="view"></main>
+    <script>
+      // A tiny client-side router with late-rendered content (made-up text only).
+      const pages = {
+        '/spa': [
+          'The lighthouse',
+          'The keeper climbs one hundred and twelve steps every evening to light the lamp.',
+          'Ships far out at sea blink back twice, which nobody ever taught them to do.',
+        ],
+        '/spa/second': [
+          'The second page',
+          'A cat lives in the lantern room and refuses to come down for the winter.',
+          'The keeper brings it sardines on Sundays and pretends not to notice.',
+        ],
+      };
+      const view = document.getElementById('view');
+      function render() {
+        const key = location.pathname.replace(/\/+$/, '') || '/spa';
+        const [title, a, b] = pages[key] || pages['/spa'];
+        view.replaceChildren();
+        // Content arrives late, as in a real SPA fetching data.
+        setTimeout(() => {
+          const h1 = document.createElement('h1');
+          h1.textContent = title;
+          const p1 = document.createElement('p');
+          p1.id = 's1';
+          p1.textContent = a;
+          const p2 = document.createElement('p');
+          p2.id = 's2';
+          p2.textContent = b;
+          view.append(h1, p1, p2);
+        }, 300);
+      }
+      document.addEventListener('click', (e) => {
+        const a = e.target.closest('a[data-route]');
+        if (!a) return;
+        e.preventDefault();
+        history.pushState({}, '', a.getAttribute('href'));
+        render();
+      });
+      window.addEventListener('popstate', render);
+      document.getElementById('theme').addEventListener('click', () => {
+        const html = document.documentElement;
+        html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+      });
+      render();
+    </script>
+    <script src="/dist/jamnotate.js" data-locale="en" defer></script>
+  </body>
+</html>

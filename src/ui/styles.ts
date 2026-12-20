@@ -24,6 +24,13 @@ export const SHADOW_CSS = `
   --jn-danger: var(--jamnotate-danger, #ff8182);
 }
 @media print { :host { display: none !important; } }
+/* Host-page rules can still reach the host element (e.g. \`* { font-family: … !important }\`), and inherited
+   properties would flow into the shadow tree. Reset them on every top-level container. */
+.dock, .layer, .panel {
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: normal; font-weight: 400;
+  color: var(--jn-fg); letter-spacing: normal; word-spacing: normal; text-transform: none; text-align: left;
+  text-indent: 0; text-shadow: none; white-space: normal; visibility: visible; direction: ltr; cursor: auto;
+}
 *, *::before, *::after { box-sizing: border-box; }
 button, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
