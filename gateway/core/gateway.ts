@@ -6,6 +6,13 @@ import { ConfigError, readGatewayConfig, type Env, type GatewayConfig } from '..
 import type { Author, CreateThreadInput, PublicAuthor, Reply, TextAnchor, Thread } from '../../shared/types';
 import { GatewayError, errorResponse, jsonResponse } from './errors';
 import { GitHubClient, type FetchLike } from './github';
+import {
+  MemoryRateLimiter,
+  checkContentType,
+  checkOrigin,
+  readBodyLimited,
+  type RateLimiter,
+} from './hardening';
 import { ThreadService } from './service';
 import {
   validateCreate,
@@ -54,6 +61,8 @@ export interface GatewayOptions {
   basePath?: string;
   githubApiUrl?: string;
   log?: Logger;
+  /** Per-user rate limiter; defaults to an in-memory limiter. */
+  rateLimiter?: RateLimiter;
   /** Called after each successful write; failures are logged and never fail the request. */
   onEvent?: (event: GatewayEvent) => Promise<void> | void;
 }
@@ -103,7 +112,7 @@ const issueUrl = (config: GatewayConfig, id: number): string =>
   `https://github.com/${config.repo.owner}/${config.repo.name}/issues/${id}`;
 
 async function readJson(request: Request): Promise<unknown> {
-  const raw = await request.text();
+  const raw = await readBodyLimited(request);
   if (raw.trim() === '') return null;
   try {
     return JSON.parse(raw) as unknown;
@@ -116,6 +125,11 @@ export function createGateway(config: GatewayConfig, opts: GatewayOptions): Gate
   const core = createCore(config, opts);
   const base = (opts.basePath ?? '/api/jamnotate').replace(/\/+$/, '');
   const log = opts.log ?? consoleLogger;
+  const limiter = opts.rateLimiter ?? new MemoryRateLimiter();
+
+  /** One audit line per successful write. Contains no comment text. */
+  const audit = (user: Author, action: string, thread: number): void =>
+    log.info('audit', { audit: true, user: user.email ?? user.name, action, thread });
 
   const emit = (event: GatewayEvent, ctx?: ExecutionContext): void => {
     if (!opts.onEvent) return;
@@ -148,6 +162,7 @@ export function createGateway(config: GatewayConfig, opts: GatewayOptions): Gate
       }
       if (method === 'POST') {
         const thread = await core.createThread(validateCreate(await readJson(request)), user);
+        audit(user, 'thread.create', thread.id);
         emit({ type: 'thread.created', thread, actor: user, issueUrl: issueUrl(config, thread.id) }, ctx);
         return jsonResponse(201, { thread });
       }
@@ -163,11 +178,14 @@ export function createGateway(config: GatewayConfig, opts: GatewayOptions): Gate
     switch (seg[2]) {
       case 'replies': {
         const { reply, thread } = await core.reply(id, validateReply(await readJson(request)), user);
+        audit(user, 'reply.create', id);
         emit({ type: 'reply.created', thread, reply, actor: user, issueUrl: issueUrl(config, id) }, ctx);
         return jsonResponse(201, { reply });
       }
       case 'resolve': {
-        const thread = await core.resolve(id, validateResolve(await readJson(request)), user);
+        const reason = validateResolve(await readJson(request));
+        const thread = await core.resolve(id, reason, user);
+        audit(user, reason === 'orphaned' ? 'thread.autoclose' : 'thread.resolve', id);
         emit({ type: 'thread.resolved', thread, actor: user, issueUrl: issueUrl(config, id) }, ctx);
         return jsonResponse(200, { thread });
       }
@@ -186,8 +204,19 @@ export function createGateway(config: GatewayConfig, opts: GatewayOptions): Gate
     try {
       const url = new URL(request.url);
       if (url.pathname !== base && !url.pathname.startsWith(`${base}/`)) throw new GatewayError('not_found');
+      const method = request.method.toUpperCase();
+      if (method !== 'GET' && method !== 'POST') throw new GatewayError('method_not_allowed', method);
+      checkOrigin(request, config.allowedOrigins);
       const user = await core.verify(request);
       if (!user) throw new GatewayError('unauthorized', 'no verified identity');
+      checkContentType(request);
+      const key = (user.email ?? user.name).toLowerCase();
+      const writes = config.rateLimitPerMinute;
+      const wait =
+        method === 'POST'
+          ? limiter.take(`w:${key}`, writes)
+          : limiter.take(`r:${key}`, Math.max(60, writes * 12));
+      if (wait > 0) throw new GatewayError('rate_limited', `user rate limit (${method})`, wait);
       return await route(request, user, ctx);
     } catch (e) {
       if (e instanceof GatewayError) {

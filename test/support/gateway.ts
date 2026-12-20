@@ -53,7 +53,7 @@ export function harness(over: Partial<GatewayConfig> = {}, onEvent?: (e: Gateway
     logs,
     gateway,
     setUser: (u) => (user = u),
-    call: (method, path, body, headers = {}) =>
+    call: (method, path, body = method === 'POST' ? {} : undefined, headers = {}) =>
       gateway.handle(
         new Request(`${ORIGIN}/api/jamnotate${path}`, {
           method,
