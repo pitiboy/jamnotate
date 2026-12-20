@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>jamnotate demo: plain page</title>
+    <style>
+      body {
+        font:
+          18px/1.6 Georgia,
+          serif;
+        max-width: 42rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        color: #222;
+        background: #fffdf8;
+      }
+      h1,
+      h2 {
+        font-family: system-ui, sans-serif;
+      }
+      nav a {
+        margin-right: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <nav><a href="/">Plain page</a><a href="/spa/">SPA page</a></nav>
+    <main>
+      <h1 id="harbour">The quiet harbour</h1>
+      <p id="p1">
+        Every morning the ferry leaves the quiet harbour at seven. The captain counts the gulls on the pier
+        and writes the number in a small blue notebook.
+      </p>
+      <p id="p2">
+        Nobody knows why she counts them. Some say the gulls predict the weather; others say she simply likes
+        numbers better than people.
+      </p>
+      <h2 id="market">The market</h2>
+      <p id="p3">
+        On Saturdays the market fills the square with crates of pears, coils of rope and a man who sells only
+        left-handed scissors.
+      </p>
+      <p id="p4">The bell rings twice at noon. The bell rings twice at noon, and then the square is empty.</p>
+    </main>
+    <script src="/dist/jamnotate.js" data-locale="en" defer></script>
+  </body>
+</html>
