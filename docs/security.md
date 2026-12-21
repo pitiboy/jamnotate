@@ -1,7 +1,115 @@
 # Security
 
-> The full threat model (assets, trust boundaries, token handling, privacy) is added in issue #26. This page
-> currently documents the security automation of the repository.
+This page is the threat model of jamnotate and the security rules every change must keep. Report
+vulnerabilities privately (see [SECURITY.md](../SECURITY.md)).
+
+## Assets
+
+| Asset                      | Why it matters                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| GitHub bot token           | Read/write on the comment issues of the comments repository.                      |
+| Comment content            | Comments **quote the page text**, which can be confidential (unpublished drafts). |
+| Identity of commenters     | Names and e-mail addresses of signed-in users.                                    |
+| Notification credentials   | Telegram bot token, ntfy token, e-mail API key.                                   |
+| Integrity of the host page | The bundle runs on the host site; it must not open XSS or break the page.         |
+
+## Trust boundaries
+
+```
+ [browser: host page + jamnotate bundle]      untrusted input: selections, comment text, URL
+        │  same-origin HTTPS, Access session cookie (no token in JS)
+ [Cloudflare Access]                           authenticates the user (e.g. Google), issues a signed JWT
+        │  Cf-Access-Jwt-Assertion
+ [gateway (Pages Function)]                    verifies JWT, validates input, holds the secrets
+        │  bot token (fine-grained PAT)          │ notification credentials
+ [GitHub REST API: private comments repo]     [Telegram / ntfy / e-mail provider: third parties]
+```
+
+- The **browser is untrusted**: everything it sends is validated and size-limited; it never sees a token.
+- **Access** is trusted to authenticate; the gateway still verifies every JWT itself (no trust in headers
+  alone, RS256 against the team JWKS, `aud`, `iss`, expiry).
+- **GitHub** is trusted storage. Issues can be edited by repository collaborators, so issue content is
+  treated as untrusted when parsed and rendered.
+- **Notification providers** are third parties: they receive as little as possible (see Privacy).
+
+## Token handling
+
+- The GitHub token is a **fine-grained PAT** limited to the comments repository with **Issues: read and write**
+  only, ideally of a dedicated bot account, with an expiry date.
+- Secrets live only in the gateway environment (encrypted Pages variables) or GitHub Actions secrets. The
+  build reads only public variables, and a post-build check plus a unit test fail when any server or secret
+  value appears in `dist/`.
+- The token is only ever sent in the `Authorization` header to `api.github.com`; pagination links outside the
+  repository and redirects are not followed; tokens are never logged or returned.
+
+## XSS and markdown
+
+- All UI lives in a shadow root and is built with DOM APIs and `textContent`. ESLint forbids `innerHTML`,
+  `outerHTML` and `insertAdjacentHTML` in `src/`.
+- Comments are rendered with a small markdown subset built from DOM nodes: bold, italic, code, line breaks and
+  `http(s)` links with `rel="noopener noreferrer nofollow"`. HTML in a comment is shown as text; other URL
+  schemes (`javascript:`, `data:`) are not linked.
+- In the issue body, user text cannot fake the hidden metadata (the last block wins, HTML comment openers are
+  defused) and `@mentions` are neutralised so comments never ping GitHub users.
+- The gateway only answers JSON with `nosniff`, `default-src 'none'` and generic error messages, so nothing it
+  returns can be rendered as HTML.
+
+## CSRF and origin
+
+No CORS headers; writes require an allowed `Origin`, `Content-Type: application/json` and are refused for
+`Sec-Fetch-Site: cross-site`. The Access cookie is `SameSite=Lax` by default. Details in the hardening table.
+
+## Rate limiting
+
+Per-user fixed-window limits (writes and reads) in memory per gateway instance; GitHub's own rate limits are
+mapped to `429` with `Retry-After`. Cloudflare isolates do not share memory, so this is a per-instance limit;
+for strict global limits plug a KV/Durable Object limiter into the `RateLimiter` interface. Only signed-in
+users can reach the API at all.
+
+## Privacy
+
+- **The comments repository must be private.** Comments quote page text; a public repo would publish it.
+- **This code repository is public and contains no site text**: tests, fixtures, demo and docs use short
+  made-up text only.
+- The browser receives commenter **names only**; e-mail addresses stay in the private repo's hidden metadata
+  (readable by its collaborators) and in gateway audit logs.
+- Notifications contain the author name, page path, a link and a short comment excerpt (≤ 140 chars). The
+  commented page text is only added (≤ 100 chars) with `JAMNOTATE_NOTIFY_EXCERPT=true`.
+- Audit log lines contain the user's e-mail, the action and the issue number, never comment text.
+
+## Data retention
+
+Comments live as GitHub issues until someone deletes them; resolving only closes them. To delete a user's
+data, delete or edit the issues and comments in the comments repository (search the hidden metadata for the
+e-mail address). Gateway logs follow the Cloudflare plan's log retention. Notification channels keep their
+own copies (Telegram chat, ntfy cache of about 12 hours on ntfy.sh, mailboxes).
+
+## Incident response
+
+1. **Token leaked or suspected:** revoke the fine-grained PAT on GitHub immediately, create a new one with
+   the same scope, update `JAMNOTATE_GITHUB_TOKEN` in the Pages project and redeploy. Check the comments
+   repository's issues and the bot account's security log for unexpected activity.
+2. **Notification credential leaked:** revoke the Telegram bot token (@BotFather → `/revoke`), the ntfy
+   token, or the e-mail API key; set the new value; redeploy.
+3. **Abuse by a signed-in user:** remove them from the Access policy; their existing Access session ends at
+   expiry (or revoke it in Zero Trust → Users). Clean up issues if needed.
+4. **Vulnerability in jamnotate:** follow SECURITY.md; release a patch and tell integrators to update the
+   bundle and the gateway file.
+
+## Review checklist for PRs touching the gateway, notifiers or the API client
+
+The `gateway-reviewer` agent (`.claude/agents/gateway-reviewer.md`) runs this list; humans use it too:
+
+- [ ] No secret is logged, returned, put in a URL that is logged, or reachable from the bundle.
+- [ ] Every route requires a verified identity; Access JWT checks unchanged (RS256, `aud`, `iss`, expiry).
+- [ ] Only issues with the jamnotate label in `JAMNOTATE_REPO` are touched; ids are validated integers.
+- [ ] Every input is size-limited before parsing and validated with explicit limits; unknown fields dropped.
+- [ ] Writes need an allowed Origin and JSON content type; no CORS headers added.
+- [ ] Responses are JSON with the security headers and generic error codes; no upstream bodies.
+- [ ] Per-user rate limits still apply to new routes.
+- [ ] No e-mail addresses to the browser; notifications respect `JAMNOTATE_NOTIFY_EXCERPT`.
+- [ ] Notification failures cannot fail the request; invalid notification config cannot break the gateway.
+- [ ] Negative tests exist for each rule touched.
 
 ## Repository automation
 
