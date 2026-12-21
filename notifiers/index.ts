@@ -8,6 +8,7 @@ import { shorten } from '../shared/issue-format';
 import type { GatewayEvent, Logger } from '../gateway/core/gateway';
 import type { FetchFn, Notification, NotifierAdapter } from './types';
 import { NotifyError } from './types';
+import { emailFromEnv } from './email';
 import { ntfyFromEnv } from './ntfy';
 import { telegramFromEnv } from './telegram';
 
@@ -71,6 +72,7 @@ export type AdapterFactory = (env: Env) => NotifierAdapter | null;
 export const ADAPTERS: readonly (readonly [string, AdapterFactory])[] = [
   ['telegram', telegramFromEnv],
   ['ntfy', ntfyFromEnv],
+  ['email', emailFromEnv],
 ];
 
 /** The adapters whose required env vars are set. Invalid values disable the adapter with a log line. */

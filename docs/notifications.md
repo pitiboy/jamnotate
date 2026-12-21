@@ -52,7 +52,24 @@ with title, message, priority (3, resolves 2), a tag and the click link.
 **Manual verification:** `curl -d "test" https://ntfy.sh/<topic>` should reach your phone; then create a
 comment on the site.
 
-<!-- channels -->
+### E-mail
+
+Variables: `JAMNOTATE_EMAIL_API_KEY` (secret), `JAMNOTATE_EMAIL_FROM`, `JAMNOTATE_EMAIL_TO` (comma-separated,
+at most 20), `JAMNOTATE_EMAIL_PROVIDER` (`resend`, default, or `mailgun`) and optionally
+`JAMNOTATE_EMAIL_API_URL`. One HTTP API call per event with a plain-text body; no SMTP.
+
+- **Resend**: create an API key with _Sending access_ only, verify your sending domain, set
+  `JAMNOTATE_EMAIL_FROM` to an address on it. Endpoint `https://api.resend.com/emails`.
+- **Mailgun**: use a _sending key_ of your domain. The endpoint is derived from the sender's domain
+  (`https://api.mailgun.net/v3/<domain>/messages`); for the EU region set
+  `JAMNOTATE_EMAIL_API_URL=https://api.eu.mailgun.net/v3/<domain>/messages`.
+
+Remember that **GitHub already e-mails watchers** of the comments repository about every new issue and comment
+(see _Alternatives_); this channel is only needed for people without access to that repository or for a
+shorter, localised message.
+
+**Manual verification:** create a comment; the recipients get "[jamnotate] New comment by … on /…". If not,
+the gateway log shows `notification failed` with `adapter: email` and the provider's HTTP status.
 
 ## Alternatives
 
