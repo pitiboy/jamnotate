@@ -37,6 +37,21 @@ Variables: `JAMNOTATE_TELEGRAM_BOT_TOKEN` (secret) and `JAMNOTATE_TELEGRAM_CHAT_
 excerpt and a link. If nothing arrives, the gateway log shows `notification failed` with `adapter: telegram`
 and the HTTP status (401 = wrong token, 400/403 = wrong chat id or the bot is not in the chat).
 
+### ntfy
+
+Variables: `JAMNOTATE_NTFY_TOPIC` (enables it), `JAMNOTATE_NTFY_URL` (default `https://ntfy.sh`) and the
+optional secret `JAMNOTATE_NTFY_TOKEN` for protected topics or self-hosted servers. One JSON publish per event
+with title, message, priority (3, resolves 2), a tag and the click link.
+
+1. Install the ntfy app (Android/iOS) or use the web app.
+2. On the public `ntfy.sh` anyone who knows the topic can read it: pick a **long random topic name**
+   (e.g. `site-comments-7f3a9c2e1b`), or better, use a self-hosted server or a reserved topic with an access
+   token.
+3. Subscribe to the topic in the app, then set the variables in the gateway environment.
+
+**Manual verification:** `curl -d "test" https://ntfy.sh/<topic>` should reach your phone; then create a
+comment on the site.
+
 <!-- channels -->
 
 ## Alternatives

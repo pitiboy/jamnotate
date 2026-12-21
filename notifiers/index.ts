@@ -8,6 +8,7 @@ import { shorten } from '../shared/issue-format';
 import type { GatewayEvent, Logger } from '../gateway/core/gateway';
 import type { FetchFn, Notification, NotifierAdapter } from './types';
 import { NotifyError } from './types';
+import { ntfyFromEnv } from './ntfy';
 import { telegramFromEnv } from './telegram';
 
 export type { Notification, NotifierAdapter } from './types';
@@ -67,7 +68,10 @@ export interface NotifierOptions {
 export type AdapterFactory = (env: Env) => NotifierAdapter | null;
 
 /** Registered adapters, in the order they are called. */
-export const ADAPTERS: readonly (readonly [string, AdapterFactory])[] = [['telegram', telegramFromEnv]];
+export const ADAPTERS: readonly (readonly [string, AdapterFactory])[] = [
+  ['telegram', telegramFromEnv],
+  ['ntfy', ntfyFromEnv],
+];
 
 /** The adapters whose required env vars are set. Invalid values disable the adapter with a log line. */
 export function enabledAdapters(
