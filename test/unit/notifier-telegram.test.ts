@@ -33,6 +33,21 @@ describe('telegram adapter', () => {
     expect(body.text).toContain('href="https://github.com/acme/comments/issues/7"');
   });
 
+  it('omits the page quote unless JAMNOTATE_NOTIFY_EXCERPT is on', async () => {
+    const off = mockHttp();
+    await telegramFromEnv(env)!.send(
+      buildNotification(event(), { locale: 'en', notifyExcerpt: false }),
+      off.fetch,
+    );
+    expect(off.calls[0]!.body).not.toContain('quiet harbour');
+    const on = mockHttp();
+    await telegramFromEnv(env)!.send(
+      buildNotification(event(), { locale: 'en', notifyExcerpt: true }),
+      on.fetch,
+    );
+    expect(on.calls[0]!.body).toContain('quiet harbour');
+  });
+
   it('escapes &, < and >', () => {
     expect(escapeTelegramHtml('a < b & c > d')).toBe('a &lt; b &amp; c &gt; d');
   });

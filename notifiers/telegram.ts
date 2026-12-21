@@ -37,7 +37,8 @@ export function telegramFromEnv(env: Env): NotifierAdapter | null {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: formatTelegram(n).slice(0, 4000),
+          // Title, excerpt and quote are already shortened, so the escaped text stays far below 4096.
+          text: formatTelegram(n),
           parse_mode: 'HTML',
           link_preview_options: { is_disabled: true },
         }),

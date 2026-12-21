@@ -126,3 +126,56 @@ describe('gateway integration', () => {
     expect((await h.call('POST', '/threads', sampleThread)).status).toBe(201);
   });
 });
+
+describe('review follow-ups', () => {
+  it('an invalid notification setting disables notifications but the gateway keeps working', async () => {
+    const { createPagesHandler } = await import('../../gateway/cloudflare/index');
+    const { MockGitHub } = await import('../support/mock-github');
+    const gh = new MockGitHub();
+    const log = logger();
+    const handler = createPagesHandler({
+      fetch: gh.fetch,
+      log,
+      access: {
+        jwks: async () => {
+          throw new Error('unused');
+        },
+      },
+    });
+    const env = {
+      JAMNOTATE_REPO: 'acme/comments',
+      JAMNOTATE_GITHUB_TOKEN: gh.token,
+      JAMNOTATE_ACCESS_TEAM_DOMAIN: 'https://acme.cloudflareaccess.com',
+      JAMNOTATE_ACCESS_AUD: 'aud',
+      JAMNOTATE_LOCALE: 'xx',
+      JAMNOTATE_NTFY_TOPIC: 'topic-1',
+    };
+    const res = await handler({
+      request: new Request('https://site.example/api/jamnotate/me'),
+      env,
+      waitUntil: () => {},
+    });
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(res.status).toBe(401); // Access check still runs normally
+    expect(log.lines).toContainEqual([
+      'error',
+      'notifier disabled: invalid configuration',
+      { detail: 'JAMNOTATE_LOCALE: expected one of hu, en' },
+    ]);
+  });
+
+  it('notifier with an invalid locale returns undefined instead of throwing', () => {
+    const log = logger();
+    const factories = [['a', () => ({ name: 'a', send: async () => {} })] as const];
+    expect(createNotifier({ JAMNOTATE_LOCALE: 'xx' }, { log, factories })).toBeUndefined();
+  });
+
+  it('shortens long pages and authors before adapters escape them', () => {
+    const e = event();
+    e.thread.page = `/${'a&'.repeat(2000)}`;
+    e.actor = { name: 'x'.repeat(500) };
+    const n = buildNotification(e, { locale: 'en', notifyExcerpt: false });
+    expect(n.page.length).toBeLessThanOrEqual(200);
+    expect(n.author.length).toBeLessThanOrEqual(80);
+  });
+});

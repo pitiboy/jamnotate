@@ -137,7 +137,11 @@ export function createGateway(config: GatewayConfig, opts: GatewayOptions): Gate
       try {
         await opts.onEvent?.(event);
       } catch (e) {
-        log.warn('notification failed', { event: event.type, thread: event.thread.id, error: String(e) });
+        log.warn('notification failed', {
+          event: event.type,
+          thread: event.thread.id,
+          error: e instanceof Error ? e.name : 'unknown',
+        });
       }
     })();
     if (ctx?.waitUntil) ctx.waitUntil(p);

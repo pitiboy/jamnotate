@@ -38,10 +38,10 @@ export interface BuildOptions {
 
 export function buildNotification(event: GatewayEvent, o: BuildOptions): Notification {
   const t = event.thread;
-  const page = t.page || '/';
-  const author = event.actor.name;
+  const page = shorten(t.page || '/', 200);
+  const author = shorten(event.actor.name, 80);
   const text = event.type === 'reply.created' ? (event.reply?.body ?? '') : t.body;
-  const pageUrl = o.siteUrl ? `${o.siteUrl}${page}#jamnotate-${t.id}` : undefined;
+  const pageUrl = o.siteUrl ? `${o.siteUrl}${t.page || '/'}#jamnotate-${t.id}` : undefined;
   const n: Notification = {
     type: event.type,
     locale: o.locale,
@@ -115,17 +115,29 @@ export function createNotifier(
 ): ((e: GatewayEvent) => Promise<void>) | undefined {
   const adapters = enabledAdapters(env, opts.log, opts.factories);
   if (adapters.length === 0) return undefined;
-  const build: BuildOptions = {
-    locale: (readVar(env, 'JAMNOTATE_LOCALE') as Locale | undefined) ?? 'hu',
-    notifyExcerpt: (readVar(env, 'JAMNOTATE_NOTIFY_EXCERPT') as boolean | undefined) ?? false,
-  };
-  const siteUrl = readVar(env, 'JAMNOTATE_SITE_URL') as string | undefined;
-  if (siteUrl) build.siteUrl = siteUrl;
+  let build: BuildOptions;
+  try {
+    build = {
+      locale: (readVar(env, 'JAMNOTATE_LOCALE') as Locale | undefined) ?? 'hu',
+      notifyExcerpt: (readVar(env, 'JAMNOTATE_NOTIFY_EXCERPT') as boolean | undefined) ?? false,
+    };
+    const siteUrl = readVar(env, 'JAMNOTATE_SITE_URL') as string | undefined;
+    if (siteUrl) build.siteUrl = siteUrl;
+  } catch (e) {
+    // A bad notification setting must never take the gateway down: disable notifications instead.
+    opts.log.error('notifier disabled: invalid configuration', { detail: (e as Error).message });
+    return undefined;
+  }
   const fetchFn: FetchFn = opts.fetch ?? ((i, init) => fetch(i, init));
   return async (event) => {
     const n = buildNotification(event, build);
     const results = await Promise.allSettled(
-      adapters.map((a) => withTimeout(a.send(n, fetchFn), opts.timeoutMs ?? 5000, a.name)),
+      adapters.map((a) => {
+        const ms = opts.timeoutMs ?? 5000;
+        const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
+        const f: FetchFn = (i, init) => fetchFn(i, { ...init, ...(signal ? { signal } : {}) });
+        return withTimeout(a.send(n, f), ms, a.name);
+      }),
     );
     results.forEach((r, i) => {
       if (r.status === 'rejected') {

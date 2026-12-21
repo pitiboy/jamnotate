@@ -33,6 +33,15 @@ describe('ntfy adapter', () => {
     });
   });
 
+  it('omits the page quote unless JAMNOTATE_NOTIFY_EXCERPT is on', async () => {
+    const http = mockHttp();
+    await ntfyFromEnv({ JAMNOTATE_NTFY_TOPIC: 't1' })!.send(
+      buildNotification(event(), { locale: 'en', notifyExcerpt: false }),
+      http.fetch,
+    );
+    expect(http.calls[0]!.body).not.toContain('quiet harbour');
+  });
+
   it('uses a self-hosted URL and the access token', async () => {
     const http = mockHttp();
     const a = ntfyFromEnv({
