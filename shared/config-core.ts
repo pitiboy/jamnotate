@@ -55,12 +55,12 @@ export const PUBLIC_VARS: readonly VarDef[] = [
   {
     name: 'JAMNOTATE_LOCALE',
     kind: 'public',
-    usedIn: ['bundle'],
+    usedIn: ['bundle', 'gateway'],
     type: 'enum',
     values: LOCALES,
     default: 'hu',
     example: 'en',
-    description: 'UI language.',
+    description: 'UI language (and the language of notifications).',
     key: 'locale',
   },
   {

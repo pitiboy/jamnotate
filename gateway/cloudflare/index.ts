@@ -18,6 +18,7 @@ import {
   type Logger,
 } from '../core/gateway';
 import { createAccessVerifier } from './access';
+import { createNotifier } from '../../notifiers';
 
 /** The subset of the Pages Functions `EventContext` the adapter uses. */
 export interface PagesContext {
@@ -59,7 +60,10 @@ export function createPagesHandler(options: PagesHandlerOptions = {}): Handler {
       });
       return null;
     }
-    const onEvent = options.onEventFactory?.(env, log);
+    const onEvent = (
+      options.onEventFactory ??
+      ((e, l) => createNotifier(e, { log: l, ...(options.fetch ? { fetch: options.fetch } : {}) }))
+    )(env, log);
     return createGatewayFromEnv(env, {
       identity: createAccessVerifier({ teamDomain, audience, log, ...options.access }),
       log,
