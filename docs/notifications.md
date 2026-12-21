@@ -22,6 +22,21 @@ characters. Commenter e-mail addresses are never included.
 
 ## Channels
 
+### Telegram
+
+Variables: `JAMNOTATE_TELEGRAM_BOT_TOKEN` (secret) and `JAMNOTATE_TELEGRAM_CHAT_ID`. One Bot API
+`sendMessage` call per event, HTML-escaped, link previews off.
+
+1. In Telegram, talk to **@BotFather** → `/newbot`, choose a name; copy the token (`123456:ABC…`).
+2. Add the bot to a private group (or start a direct chat with it) and send it any message.
+3. Find the chat id: open `https://api.telegram.org/bot<token>/getUpdates` in a browser and read
+   `result[].message.chat.id` (groups have negative ids, e.g. `-1001234567890`).
+4. Set both variables in the gateway environment (the token as a **secret**).
+
+**Manual verification:** create a comment on the site; the chat receives "New comment by … on /…" with the
+excerpt and a link. If nothing arrives, the gateway log shows `notification failed` with `adapter: telegram`
+and the HTTP status (401 = wrong token, 400/403 = wrong chat id or the bot is not in the chat).
+
 <!-- channels -->
 
 ## Alternatives
