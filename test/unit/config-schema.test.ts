@@ -132,6 +132,10 @@ describe('readGatewayConfig', () => {
     expect(() => readGatewayConfig({ JAMNOTATE_GITHUB_TOKEN: 'x' })).toThrow(/JAMNOTATE_REPO: missing/);
   });
 
+  it('refuses to turn the rate limit off', () => {
+    expect(() => readGatewayConfig({ ...env, JAMNOTATE_RATE_LIMIT_PER_MINUTE: '0' })).toThrow(/at least 1/);
+  });
+
   it('treats empty strings as unset', () => {
     expect(() => readGatewayConfig({ ...env, JAMNOTATE_GITHUB_TOKEN: '  ' })).toThrow(/missing/);
   });

@@ -234,13 +234,15 @@ export function readGatewayConfig(env: Env): GatewayConfig {
   };
   const [owner, name] = (req('JAMNOTATE_REPO') as string).split('/') as [string, string];
   const siteUrl = readVar(env, 'JAMNOTATE_SITE_URL') as string | undefined;
+  const rateLimitPerMinute = req('JAMNOTATE_RATE_LIMIT_PER_MINUTE') as number;
+  if (rateLimitPerMinute < 1) throw new ConfigError('JAMNOTATE_RATE_LIMIT_PER_MINUTE', 'must be at least 1');
   return {
     repo: { owner, name },
     label: req('JAMNOTATE_LABEL') as string,
     githubToken: req('JAMNOTATE_GITHUB_TOKEN') as string,
     autocloseOrphaned: req('JAMNOTATE_AUTOCLOSE_ORPHANED') as boolean,
     allowedOrigins: req('JAMNOTATE_ALLOWED_ORIGINS') as readonly string[],
-    rateLimitPerMinute: req('JAMNOTATE_RATE_LIMIT_PER_MINUTE') as number,
+    rateLimitPerMinute,
     ...(siteUrl ? { siteUrl } : {}),
     notifyExcerpt: req('JAMNOTATE_NOTIFY_EXCERPT') as boolean,
   };
