@@ -25,7 +25,8 @@
     "typecheck": "tsc --noEmit",
     "docs:config": "tsx scripts/gen-config-docs.ts",
     "demo": "npm run build && tsx demo/server.ts",
-    "demo:serve": "tsx demo/server.ts"
+    "demo:serve": "tsx demo/server.ts",
+    "screenshots": "tsx scripts/screenshots.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
