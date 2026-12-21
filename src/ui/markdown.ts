@@ -68,3 +68,15 @@ export function renderMarkdown(text: string): DocumentFragment {
   }
   return frag;
 }
+
+/** The comment as plain text, without markdown markers (for one-line previews such as the panel list). */
+export function markdownToText(text: string): string {
+  const parts: string[] = [];
+  const walk = (node: Node): void => {
+    if (node.nodeType === Node.TEXT_NODE) parts.push((node as Text).data);
+    else if (node.nodeName === 'BR' || node.nodeName === 'P') parts.push(' ');
+    node.childNodes.forEach(walk);
+  };
+  walk(renderMarkdown(text));
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}

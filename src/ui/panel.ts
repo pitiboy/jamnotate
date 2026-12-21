@@ -3,6 +3,7 @@ import type { Thread } from '../../shared/types';
 import type { I18n } from '../i18n';
 import { clear, h } from './dom';
 import { trapFocus } from './focus';
+import { markdownToText } from './markdown';
 
 export interface PanelEntry {
   thread: Thread;
@@ -100,7 +101,7 @@ export function createPanel(i18n: I18n, cb: PanelCallbacks): Panel {
           },
           [
             h('span', { class: 'meta' }, [
-              h('strong', { text: `${i + 1}. ${shorten(t.body, 80)}` }),
+              h('strong', { text: `${i + 1}. ${shorten(markdownToText(t.body), 80)}` }),
               t.state === 'resolved' ? h('span', { class: 'tag', text: i18n.t('thread.resolved') }) : null,
             ]),
             h('span', {
@@ -125,7 +126,7 @@ export function createPanel(i18n: I18n, cb: PanelCallbacks): Panel {
           ol.append(
             h('li', { class: 'orphan', attrs: { 'data-thread': t.id, 'data-state': t.state } }, [
               h('div', { class: 'meta' }, [
-                h('strong', { text: shorten(t.body, 80) }),
+                h('strong', { text: shorten(markdownToText(t.body), 80) }),
                 auto ? h('span', { class: 'tag', text: i18n.t('panel.autoclosed') }) : null,
                 t.state === 'resolved' && !auto
                   ? h('span', { class: 'tag', text: i18n.t('thread.resolved') })

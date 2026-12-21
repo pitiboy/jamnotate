@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown } from '../../src/ui/markdown';
+import { markdownToText, renderMarkdown } from '../../src/ui/markdown';
 
 const html = (md: string): string => {
   const div = document.createElement('div');
@@ -37,5 +37,21 @@ describe('renderMarkdown', () => {
 
   it('keeps underscores inside words', () => {
     expect(html('snake_case_name')).toBe('<p>snake_case_name</p>');
+  });
+});
+
+describe('markdownToText', () => {
+  it('drops markdown markers and keeps the words', () => {
+    expect(markdownToText('Only *standing* gulls, **all** of them, see `count`.')).toBe(
+      'Only standing gulls, all of them, see count.',
+    );
+  });
+
+  it('turns line and paragraph breaks into single spaces', () => {
+    expect(markdownToText('one\ntwo\n\nthree')).toBe('one two three');
+  });
+
+  it('keeps HTML as text', () => {
+    expect(markdownToText('<b>x</b>')).toBe('<b>x</b>');
   });
 });
