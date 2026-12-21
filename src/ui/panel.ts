@@ -103,7 +103,10 @@ export function createPanel(i18n: I18n, cb: PanelCallbacks): Panel {
               h('strong', { text: `${i + 1}. ${shorten(t.body, 80)}` }),
               t.state === 'resolved' ? h('span', { class: 'tag', text: i18n.t('thread.resolved') }) : null,
             ]),
-            h('span', { class: 'excerpt', text: t.anchor ? `„${shorten(t.anchor.exact, 80)}”` : '' }),
+            h('span', {
+              class: 'excerpt',
+              text: t.anchor ? i18n.t('format.quote', { text: shorten(t.anchor.exact, 80) }) : '',
+            }),
             h('span', { class: 'meta', text: meta(t) }),
           ],
         );
@@ -130,7 +133,7 @@ export function createPanel(i18n: I18n, cb: PanelCallbacks): Panel {
               ]),
               t.anchor
                 ? h('div', { class: 'quote', attrs: { title: i18n.t('panel.lastQuote') } }, [
-                    `„${shorten(t.anchor.exact, 160)}”`,
+                    i18n.t('format.quote', { text: shorten(t.anchor.exact, 160) }),
                   ])
                 : null,
               h('div', { class: 'meta', text: meta(t) }),

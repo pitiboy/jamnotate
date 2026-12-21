@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>jamnotate demo: magyar oldal</title>
+    <style>
+      body {
+        font:
+          18px/1.6 Georgia,
+          serif;
+        max-width: 42rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        color: #222;
+        background: #fffdf8;
+      }
+      h1,
+      h2 {
+        font-family: system-ui, sans-serif;
+      }
+      nav a {
+        margin-right: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <nav><a href="/">Plain page</a><a href="/spa/">SPA page</a><a href="/hu">Magyar oldal</a></nav>
+    <main>
+      <h1 id="kikoto">A csendes kikötő</h1>
+      <p id="p1">
+        A komp minden reggel hétkor indul a csendes kikötőből. A kapitány megszámolja a sirályokat a mólón, és
+        felírja a számot egy kis kék füzetbe.
+      </p>
+      <p id="p2">Senki sem tudja, miért számolja őket. Talán egyszerűen jobban szereti a számokat.</p>
+      <h2 id="piac">A piac</h2>
+      <p id="p3">
+        Szombatonként a piac megtelik körtével, kötéllel és egy árussal, aki csak balkezes ollót árul.
+      </p>
+      <p id="p4">Délben kétszer szól a harang, és utána a tér kiürül.</p>
+    </main>
+    <script src="/dist/jamnotate.js" defer></script>
+  </body>
+</html>

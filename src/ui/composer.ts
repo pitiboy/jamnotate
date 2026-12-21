@@ -58,7 +58,7 @@ export function createComposer(o: ComposerOptions): Composer {
       },
     },
     [
-      h('div', { class: 'quote', text: `„${shorten(o.quote, 160)}”` }),
+      h('div', { class: 'quote', text: i18n.t('format.quote', { text: shorten(o.quote, 160) }) }),
       textarea,
       error,
       h('div', { class: 'row' }, [

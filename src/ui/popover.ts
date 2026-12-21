@@ -109,7 +109,7 @@ export function createThreadPopover(o: PopoverOptions): ThreadPopover {
         t.state === 'resolved'
           ? `${i18n.t('thread.label')} · ${i18n.t('thread.resolved')}`
           : i18n.t('thread.label');
-      quote.textContent = t.anchor ? `„${shorten(t.anchor.exact, 200)}”` : '';
+      quote.textContent = t.anchor ? i18n.t('format.quote', { text: shorten(t.anchor.exact, 200) }) : '';
       quote.hidden = !t.anchor;
       clear(head);
       head.append(message(t.author.name, t.createdAt, t.body));

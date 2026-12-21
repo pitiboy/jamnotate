@@ -1,6 +1,7 @@
 /** Hungarian (default) message catalogue. Plural forms use `.one` / `.other` suffixes. */
 export const hu = {
   'app.name': 'Kommentek',
+  'format.quote': '„{text}”',
   'toggle.label': 'Kommentmód',
   'toggle.turnOn': 'Kommentmód bekapcsolása',
   'toggle.turnOff': 'Kommentmód kikapcsolása',

@@ -3,6 +3,7 @@ import type { MessageKey } from './hu';
 /** English message catalogue. Must define every key of the Hungarian catalogue. */
 export const en: Record<MessageKey, string> = {
   'app.name': 'Comments',
+  'format.quote': '“{text}”',
   'toggle.label': 'Comment mode',
   'toggle.turnOn': 'Turn comment mode on',
   'toggle.turnOff': 'Turn comment mode off',
